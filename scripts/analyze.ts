@@ -24,6 +24,11 @@ async function main(): Promise<void> {
     const width = Math.max(...rows.map(([label]) => label.length));
     console.log("TRADEBOOK SUMMARY");
     for (const [label, value] of rows) console.log(`${label.padEnd(width)}  ${value}`);
+    const topThree = analysis.patterns.filter((pattern) => pattern.rupeeImpact > 0).slice(0, 3);
+    console.log("\nTOP 3 COSTLY HABITS");
+    if (!topThree.length) console.log("  No measurable impact estimates found.");
+    else topThree.forEach((pattern, index) => console.log(`  ${index + 1}. ${pattern.title} — ${inr(pattern.rupeeImpact)}`));
+    console.log("  Estimates can overlap between habits; they are not additive.");
     console.log("\nDETECTED PATTERNS");
     for (const pattern of analysis.patterns) {
       console.log(`\n${pattern.title} — ${pattern.occurrences} occurrence${pattern.occurrences === 1 ? "" : "s"} — ${inr(pattern.rupeeImpact)} impact`);
