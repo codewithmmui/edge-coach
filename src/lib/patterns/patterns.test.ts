@@ -27,14 +27,25 @@ describe("pattern detectors", () => {
     const result = detectTimeOfDayLosses([trade({ pnl: -20, exitAt: midday }), trade({ pnl: -5, exitAt: new Date(midday.getTime() + 20 * 60_000) })]);
     expect(result).toMatchObject({ occurrences: 1, rupeeImpact: 25 });
   });
-  it("finds losers held at least 1.5 times longer than winners", () => {
+  it("estimates only proportional loser losses after the median hold", () => {
     const winner = trade({ holdingMs: 60 * 60_000 });
-    const loser = trade({ pnl: -40, holdingMs: 2 * 60 * 60_000 });
-    expect(detectHoldingTimeAsymmetry([winner, loser])).toMatchObject({ occurrences: 1, rupeeImpact: 40 });
+    const losers = [trade({ pnl: -10, holdingMs: 60 * 60_000 }), trade({ pnl: -20, holdingMs: 2 * 60 * 60_000 }), trade({ pnl: -40, holdingMs: 4 * 60 * 60_000 })];
+    const result = detectHoldingTimeAsymmetry([winner, ...losers]);
+    expect(result).toMatchObject({ occurrences: 3, rupeeImpact: 20 });
+    expect(result.evidence.join(" ")).toContain("Median losing hold: 2 h");
+    expect(result.evidence.join(" ")).toContain("proportional estimate");
   });
-  it("finds short winners relative to losing holds without inventing foregone P&L", () => {
-    const winners = [trade({ holdingMs: 10 * 60_000 }), trade({ holdingMs: 20 * 60_000 })];
+  it("returns no loser-holding impact when there are no losing trades", () => {
+    const result = detectHoldingTimeAsymmetry([trade({ pnl: 10 }), trade({ pnl: 20 })]);
+    expect(result).toMatchObject({ occurrences: 0, rupeeImpact: 0, evidence: [] });
+  });
+  it("estimates early-profit impact from the average win-to-loss payoff gap", () => {
+    const winners = [trade({ pnl: 10, holdingMs: 10 * 60_000 }), trade({ pnl: 20, holdingMs: 20 * 60_000 })];
     const loser = trade({ pnl: -30, holdingMs: 3 * 60 * 60_000 });
-    expect(detectEarlyProfitTaking([...winners, loser])).toMatchObject({ occurrences: 2, rupeeImpact: 0 });
+    const result = detectEarlyProfitTaking([...winners, loser]);
+    expect(result).toMatchObject({ occurrences: 2, rupeeImpact: 30 });
+    expect(result.evidence.join(" ")).toContain("payoff ratio");
+    expect(result.evidence.join(" ")).toContain("0.50 payoff ratio");
+    expect(result.evidence.join(" ")).toContain("2 × ₹15 = ₹30");
   });
 });
